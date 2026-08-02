@@ -125,6 +125,22 @@ class GatDevBase:
         self.cmdSerTest()
         self.cmdWebTest()
         self.doSerUp(ser_dir=self.pathCfg.serDir, ser_up_args=getattr(self, "serUpArgs", ("prod", "run")))
+        self._commitServerVersionIfChanged()
+
+    def _commitServerVersionIfChanged(self) -> None:
+        version_file = self.pathCfg.serDir / "version.yml"
+        relative_path = version_file.relative_to(self.pathCfg.root)
+        status = self.capture(
+            ["git", "status", "--porcelain", "--", str(relative_path)],
+            cwd=self.pathCfg.root,
+        )
+        if not status:
+            return
+        self.run(["git", "add", "--", str(relative_path)], cwd=self.pathCfg.root)
+        self.run(
+            ["git", "commit", "-m", "ser: deployment version - update metadata"],
+            cwd=self.pathCfg.root,
+        )
 
     def cmdAndInstall(self) -> None:
         self.doAndInstall()

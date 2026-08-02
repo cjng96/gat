@@ -89,8 +89,9 @@ before build/test/deploy. If `app/native/src/api.rs` exists, `doFrbGen()` runs
 `andDeploy` can call `andTest` without generating twice. The default `andDeploy`
 runs Android tests, version bump, Android App Bundle build, and Google Play
 publish. Server and web tests are not part of `andDeploy`; the default `serUp`
-runs `serTest` and `webTest` before deploying the server. Projects without that
-bridge file skip this step.
+runs `serTest` and `webTest` before deploying the server, then commits only a
+changed `<serDir>/version.yml`. This generated metadata commit is not pushed.
+Projects without that bridge file skip this step.
 
 ## Command Execution
 

@@ -17,7 +17,7 @@
 - [x] `gdev andBuild serUp`처럼 명령 인자를 여러 개 주면 입력한 순서대로 모두 실행한다.
 - [x] 명령 실행이 완료되면 같은 순서로 다시 실행할 수 있는 `gdev ...` 명령줄을 마지막에 표시한다.
 - [x] 기본 `andDeploy`는 Android 앱 테스트, 버전 증가, Android App Bundle 빌드, Google Play 배포만 수행한다.
-- [x] 기본 `serUp`은 서버 반영 전에 `serTest`, `webTest`를 순서대로 수행한다.
+- [x] 기본 `serUp`은 서버 반영 전에 `serTest`, `webTest`를 순서대로 수행하고, 반영 후 변경된 `<serDir>/version.yml`만 커밋한다. 이 자동 커밋은 push하지 않으며 파일이 변경되지 않았으면 git 명령을 생략한다.
 
 ## 2. 설정 구조
 

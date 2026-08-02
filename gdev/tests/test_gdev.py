@@ -708,7 +708,7 @@ class GatDevTest(unittest.TestCase):
         bundle_mock.assert_called_once()
         deploy_mock.assert_called_once()
 
-    def test_default_ser_up_runs_server_and_web_tests_first(self):
+    def test_default_ser_up_runs_tests_deploy_and_commits_generated_version(self):
         build = DemoBuild()
         calls: list[str] = []
 
@@ -722,13 +722,53 @@ class GatDevTest(unittest.TestCase):
             patch.object(build, "cmdSerTest", side_effect=mark("serTest")) as ser_test_mock,
             patch.object(build, "cmdWebTest", side_effect=mark("webTest")) as web_test_mock,
             patch.object(build, "doSerUp", side_effect=mark("serUp")) as ser_up_mock,
+            patch.object(
+                build,
+                "_commitServerVersionIfChanged",
+                side_effect=mark("commit"),
+            ) as commit_mock,
         ):
             build.cmdSerUp()
 
-        self.assertEqual(calls, ["serTest", "webTest", "serUp"])
+        self.assertEqual(calls, ["serTest", "webTest", "serUp", "commit"])
         ser_test_mock.assert_called_once_with()
         web_test_mock.assert_called_once_with()
         ser_up_mock.assert_called_once_with(ser_dir=build.pathCfg.serDir, ser_up_args=("prod", "run"))
+        commit_mock.assert_called_once_with()
+
+    def test_server_version_commit_stages_only_generated_file_without_push(self):
+        build = DemoBuild()
+        relative_path = Path("server/version.yml")
+        with (
+            patch.object(build, "capture", return_value=" M server/version.yml") as capture_mock,
+            patch.object(build, "run") as run_mock,
+        ):
+            build._commitServerVersionIfChanged()
+
+        capture_mock.assert_called_once_with(
+            ["git", "status", "--porcelain", "--", str(relative_path)],
+            cwd=build.pathCfg.root,
+        )
+        self.assertEqual(
+            run_mock.call_args_list,
+            [
+                call(["git", "add", "--", str(relative_path)], cwd=build.pathCfg.root),
+                call(
+                    ["git", "commit", "-m", "ser: deployment version - update metadata"],
+                    cwd=build.pathCfg.root,
+                ),
+            ],
+        )
+
+    def test_server_version_commit_skips_unchanged_file(self):
+        build = DemoBuild()
+        with (
+            patch.object(build, "capture", return_value=""),
+            patch.object(build, "run") as run_mock,
+        ):
+            build._commitServerVersionIfChanged()
+
+        run_mock.assert_not_called()
 
     def test_all_builtin_commands_have_cmd_placeholders(self):
         build = DemoBuild()
