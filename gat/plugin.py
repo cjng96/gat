@@ -1674,11 +1674,11 @@ dockerUpdateImage = containerUpdateImage
 
 # nodeVer는 coimg에 포함된거라 매번 바뀌지 않는다
 # def containerCoImage(env, nodeVer="16.13.1", dartVer="3.2.3"):
-def containerCoImage(env: Any, nodeVer: Any="lts-gallium", dartVer: Any="3.10.7") -> Any:
+def containerCoImage(env: Any, nodeVer: Any="lts-gallium", dartVer: Any="3.10.7", coVersion: str="b") -> Any:
     baseName, baseVer = containerBaseImage(env)
 
     newName = "coimg"
-    newVer = "b"
+    newVer = coVersion
     newVer = f"{baseVer}{newVer}"
     # 1~9, a~z, A~Z까지 쓰자
     # 최악으로 coImg와 baseImg버젼이 겹쳐져도 1 11과 11 1처럼 중복되도, 부모가 다르기때문에 오류난다
