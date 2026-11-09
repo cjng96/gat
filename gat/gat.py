@@ -209,6 +209,38 @@ def lle(ss: Any) -> Any:
     cprint(ss, "red", attrs=["bold"])
 
 
+
+def deployArchiveKind(env: Any, which: Any = shutil.which) -> str:
+    """배포 패키지 형식. GAT_DEPLOY_ARCHIVE=zip이면 zip, 로컬·대상 모두 zstd·tar가 있으면 zstd."""
+    if os.environ.get("GAT_DEPLOY_ARCHIVE", "").lower() == "zip":
+        return "zip"
+    if which("zstd") is None:
+        return "zip"
+    try:
+        answer = env.runOutput("command -v zstd >/dev/null 2>&1 && command -v tar >/dev/null 2>&1 && echo gat-zstd-ok || echo gat-zstd-missing")
+    except Exception:
+        return "zip"
+    return "zstd" if "gat-zstd-ok" in answer else "zip"
+
+
+def writeTarZstd(entries: list, outPath: str, level: int = 3) -> None:
+    """(로컬 경로, 패키지 안 경로) 목록을 tar로 묶어 zstd(-T0)로 바로 압축한다. 심볼릭 링크는 zip처럼 내용을 넣는다."""
+    import tarfile
+
+    proc = subprocess.Popen(["zstd", "-q", "-f", "-T0", f"-{level}", "-o", outPath], stdin=subprocess.PIPE)
+    try:
+        assert proc.stdin is not None
+        with tarfile.open(fileobj=proc.stdin, mode="w|", dereference=True, format=tarfile.PAX_FORMAT) as tar:
+            for src, dest in entries:
+                tar.add(src, arcname=os.path.normpath(dest), recursive=False)
+    finally:
+        if proc.stdin is not None:
+            proc.stdin.close()
+        code = proc.wait()
+    if code != 0:
+        raise Exception(f"zstd failed with exit code {code}")
+
+
 class Error(Exception):
     pass
 
@@ -1731,6 +1763,29 @@ class Main:
         sharedLinks = config.get("deploy.sharedLinks", [])
 
         def zipProcess(env: Any, include: Any, exclude: Any, localSrcPath: Any) -> Any:
+            # 로컬·원격 모두 zstd가 있으면 tar+zstd로 보낸다(압축·해제가 빠르고 더 작다). 없으면 기존 zip.
+            if deployArchiveKind(env) == "zstd":
+                entries: list = []
+                self.targetFileListProd(
+                    include,
+                    exclude,
+                    lambda src, dest: entries.append((src, dest if dest is not None else src)),
+                    localSrcPath=localSrcPath,
+                    followLinks=config.deploy.followLinks,
+                )
+                pkgPath = os.path.join(tempfile.gettempdir(), "gatUploadPkg.tar.zst")
+                started = time.monotonic()
+                writeTarZstd(entries, pkgPath)
+                size = os.path.getsize(pkgPath)
+                llw(f"deploy: tar+zstd {len(entries)} entries, {size / 1048576:.1f} MiB in {time.monotonic() - started:.1f}s")
+                env.uploadFile(pkgPath, "/tmp/gatUploadPkg.tar.zst")
+                os.remove(pkgPath)
+                env.run(
+                    f"cd {deployRoot}/releases/{todayName} "
+                    + f"&& {sudoCmd} sh -c 'zstd -dc /tmp/gatUploadPkg.tar.zst | tar -x --no-same-owner -f -' "
+                    + f"&& {sudoCmd} rm /tmp/gatUploadPkg.tar.zst"
+                )
+                return
             zipPath = os.path.join(tempfile.gettempdir(), "data.zip")
             with zipfile.ZipFile(zipPath, "w") as zipWork:
 
