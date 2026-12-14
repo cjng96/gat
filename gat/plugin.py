@@ -2994,9 +2994,11 @@ def installGitea(env: Any, version: str | None=None) -> Any:
 
     version = version or "1.21.7"
     # https://docs.gitea.com/installation/install-from-binary
+    url = f"https://dl.gitea.com/gitea/{version}/gitea-{version}-linux-amd64"
+    env.run(f"curl -fL -o gitea {url} && curl -fsSL -o gitea.sha256 {url}.sha256")
+    # 공식 .sha256 은 "<hash>  gitea-<ver>-linux-amd64" 형식이라 로컬 파일명(gitea)으로 바꿔 검증한다
     env.run(
-        f"curl -fL -o gitea https://dl.gitea.com/gitea/{version}/gitea-{version}-linux-amd64"
-        " && chmod +x gitea"
+        "echo \"$(cut -d' ' -f1 gitea.sha256)  gitea\" | sha256sum -c --strict - && rm -f gitea.sha256 && chmod +x gitea"
     )
     downloaded = env.runOutput("./gitea --version").split()
     if [part.lower() for part in downloaded[:3]] != ["gitea", "version", version]:
