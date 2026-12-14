@@ -1702,7 +1702,8 @@ def containerCoImage(env: Any, nodeVer: Any="lts-gallium", dartVer: Any="3.10.7"
         env.run(
             "pip3 install --break-system-packages bcrypt requests google-auth google-auth-oauthlib"
         )
-        env.run("pip3 install --break-system-packages pyyaml pyOpenSSL")
+        # resolute의 cryptography는 debian 패키지라 pip가 지우지 못한다(새 pyOpenSSL은 더 높은 판을 요구). 덮어 설치한다.
+        env.run("pip3 install --break-system-packages --ignore-installed cryptography pyyaml pyOpenSSL")
 
         # /data/envs/TZ 사용용
         env.run("mkdir -p /data/envs")
@@ -1755,7 +1756,7 @@ dockerCoImage = containerCoImage
 
 def containerBaseImage(env: Any) -> Any:
     name = "baseimg"
-    version = 2
+    version = 3
     # 이게 서버에 동일한 버젼이 있었던 경우가 유일한 취약점이다
     # version = _skipSameVersion(env, f"{name}:", version)
 
@@ -1783,7 +1784,7 @@ def containerBaseImage(env: Any) -> Any:
         f"""\
 # FROM phusion/baseimage:focal-1.0.0
 # FROM {origin}phusion/baseimage:jammy-1.0.4
-FROM {origin}phusion/baseimage:noble-1.0.0
+FROM {origin}phusion/baseimage:resolute-1.0.11
 LABEL title="gattool"
 CMD ["/sbin/my_init"]
 RUN mkdir -p /data && mkdir -p /work
