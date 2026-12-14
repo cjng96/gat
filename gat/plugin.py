@@ -2981,9 +2981,9 @@ autostart=true
 
 
 def installGitea(env: Any, version: str | None=None) -> Any:
-    """Install a pinned binary; omitted version preserves legacy install-only behavior."""
+    """지정한 버전의 gitea 바이너리를 설치한다. version 을 생략하면 이미 설치돼 있을 때 그대로 둔다(예전 동작)."""
     if version is not None and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) is None:
-        raise ValueError(f"Invalid Gitea version: {version}")
+        raise ValueError(f"잘못된 Gitea 버전: {version}")
 
     if env.runSafe("command -v gitea"):
         if version is None:
@@ -2994,15 +2994,20 @@ def installGitea(env: Any, version: str | None=None) -> Any:
 
     version = version or "1.21.7"
     # https://docs.gitea.com/installation/install-from-binary
-    url = f"https://dl.gitea.com/gitea/{version}/gitea-{version}-linux-amd64"
+    # 설치 대상(컨테이너)의 CPU에 맞는 바이너리를 받는다
+    machine = env.runOutput("uname -m").strip()
+    arch = {"x86_64": "amd64", "aarch64": "arm64"}.get(machine)
+    if arch is None:
+        raise RuntimeError(f"지원하지 않는 CPU 아키텍처: {machine}")
+    url = f"https://dl.gitea.com/gitea/{version}/gitea-{version}-linux-{arch}"
     env.run(f"curl -fL -o gitea {url} && curl -fsSL -o gitea.sha256 {url}.sha256")
-    # 공식 .sha256 은 "<hash>  gitea-<ver>-linux-amd64" 형식이라 로컬 파일명(gitea)으로 바꿔 검증한다
+    # 공식 .sha256 은 "<hash>  gitea-<ver>-linux-<arch>" 형식이라 로컬 파일명(gitea)으로 바꿔 검증한다
     env.run(
         "echo \"$(cut -d' ' -f1 gitea.sha256)  gitea\" | sha256sum -c --strict - && rm -f gitea.sha256 && chmod +x gitea"
     )
     downloaded = env.runOutput("./gitea --version").split()
     if [part.lower() for part in downloaded[:3]] != ["gitea", "version", version]:
-        raise RuntimeError(f"Downloaded Gitea does not match version {version}")
+        raise RuntimeError(f"받은 Gitea 바이너리 버전이 {version} 과 다르다")
     env.run("mv gitea /usr/local/bin/gitea")
 
 
