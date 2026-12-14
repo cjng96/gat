@@ -1962,6 +1962,26 @@ def systemdRemove(env: Any, ctrName: str, force: bool=False) -> None:
         env.run(f"podman unshare rm -rf {pp}")
 
 
+def containerDataDir(env: Any, name: str) -> str:
+    """컨테이너의 /data 로 마운트되는 호스트 경로(mountBase=True 기준)
+    podman: ~/ctrs/{name}, docker: /data/{name}
+    """
+    if env.config.podman:
+        userHome = env.runOutput("echo ~").strip()
+        return f"{userHome}/ctrs/{name}"
+    return f"/data/{name}"
+
+
+def containerWorkDir(env: Any, name: str) -> str:
+    """컨테이너의 /work 로 마운트되는 호스트 경로(mountBase=True 기준)
+    podman: ~/work/{name}, docker: /work/{name}
+    """
+    if env.config.podman:
+        userHome = env.runOutput("echo ~").strip()
+        return f"{userHome}/work/{name}"
+    return f"/work/{name}"
+
+
 # runAsCmd쓰면 기존 containerRunCmd를 대체한다.
 # old: quadletUserGen
 # systemctl --user
@@ -2076,11 +2096,12 @@ def containerUserRun(
 
     userHome = env.runOutput("echo ~").strip()
     if mountBase:
-        env.runOutput(f"mkdir -p ~/ctrs/{name}").strip()
-        ss += f"Volume={userHome}/ctrs/{name}:/data\n"
+        dataPath = containerDataDir(env, name)
+        env.run(f"mkdir -p {dataPath}")
+        ss += f"Volume={dataPath}:/data\n"
 
         # 나중에 없앨꺼다
-        workPath = f"{userHome}/work/{name}"
+        workPath = containerWorkDir(env, name)
         env.run(f"mkdir -p {workPath}")
         ss += f"Volume={workPath}:/work\n"
 
@@ -2240,17 +2261,17 @@ def containerRunCmd(
     if mountBase:
         if env.config.podman:
             # home = env.runOutput("echo ~%s" % account).strip()
-            userHome = env.runOutput(f"mkdir -p ~/ctrs/{name} && echo ~").strip()
-            ctrs = f"{userHome}/ctrs"
-            cmd += f"-v={ctrs}/{name}:/data "
+            dataPath = containerDataDir(env, name)
+            env.run(f"mkdir -p {dataPath}")
+            cmd += f"-v={dataPath}:/data "
 
             # /work는 현재 app.st, upcnt, sql backup만 사용 - 다 data로 옮겨도 문제없다. - 나중에 없애자
-            workPath = f"{userHome}/work/{name}"
+            workPath = containerWorkDir(env, name)
             env.run(f"mkdir -p {workPath}")
             cmd += f"-v={workPath}:/work "
         else:
             # "-v /data/common:/common "	일단은 common도 없애자 - eweb설정등은 god레벨에서 직접 올리자
-            cmd += f"-v=/data/{name}:/data -v=/work/{name}:/work "
+            cmd += f"-v={containerDataDir(env, name)}:/data -v={containerWorkDir(env, name)}:/work "
 
     for v in volumes:
         userHome = env.runOutput("echo ~").strip()
