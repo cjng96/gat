@@ -2959,16 +2959,28 @@ autostart=true
     env.run("sudo supervisorctl restart mongodb")
 
 
-def installGitea(env: Any) -> Any:
-    # cmd = "sudo apt install git"
-    # env.run(cmd)
+def installGitea(env: Any, version: str | None=None) -> Any:
+    """Install a pinned binary; omitted version preserves legacy install-only behavior."""
+    if version is not None and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version) is None:
+        raise ValueError(f"Invalid Gitea version: {version}")
 
+    if env.runSafe("command -v gitea"):
+        if version is None:
+            return
+        installed = env.runOutput("gitea --version").split()
+        if [part.lower() for part in installed[:3]] == ["gitea", "version", version]:
+            return
+
+    version = version or "1.21.7"
     # https://docs.gitea.com/installation/install-from-binary
-    # cmd = "wget -O gitea https://dl.gitea.com/gitea/1.21.7/gitea-1.21.7-linux-amd64 && chmod +x gitea"
-    if not env.runSafe("command -v gitea"):
-        cmd = "curl -L -o gitea https://dl.gitea.com/gitea/1.21.7/gitea-1.21.7-linux-amd64 && chmod +x gitea"
-        env.run(cmd)
-        env.run("mv gitea /usr/local/bin/gitea")
+    env.run(
+        f"curl -fL -o gitea https://dl.gitea.com/gitea/{version}/gitea-{version}-linux-amd64"
+        " && chmod +x gitea"
+    )
+    downloaded = env.runOutput("./gitea --version").split()
+    if [part.lower() for part in downloaded[:3]] != ["gitea", "version", version]:
+        raise RuntimeError(f"Downloaded Gitea does not match version {version}")
+    env.run("mv gitea /usr/local/bin/gitea")
 
 
 def initGitea(env: Any, dataDir: str="/var/lib/gitea") -> None:
