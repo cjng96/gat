@@ -834,9 +834,13 @@ class GatDev(GatDevBase):
         coverage_name: str,
         include_prefix: str | None = None,
         exclude_prefixes: Sequence[str] = (),
+        coverage_check: Path | None = None,
     ) -> None:
         self.run(self.flutterCmd("pub", "get"), cwd=app_dir)
         self.run(self.flutterCmd("test", "--coverage", "--concurrency=1"), cwd=app_dir)
+        if coverage_check is not None:
+            self.run(self.toolCmd("dart", "run", str(coverage_check), coverage_name), cwd=self.pathCfg.root)
+            return
         if not coverage_info.exists():
             raise BuildError(f"app coverage file was not found: {coverage_info}")
         lcov_text = coverage_info.read_text(encoding="utf-8")

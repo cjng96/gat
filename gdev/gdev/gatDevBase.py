@@ -256,12 +256,15 @@ class GatDevBase:
         self.doWebBuild(app_dir=self.pathCfg.appDir)
 
     def cmdAppCov(self) -> None:
+        # 프로젝트별 checker는 unit-testable scope와 제외 규칙을 정의하므로 기본 LCOV 계산보다 우선한다.
+        coverage_check = Path("tools/coverage_check.dart")
         self.doAppCov(
             app_dir=self.pathCfg.appDir,
             coverage_info=self.pathCfg.appCoverageInfo,
             coverage_name="app",
             include_prefix=self.coverageCfg.appIncludePrefix,
             exclude_prefixes=self.coverageCfg.appExcludePrefixes,
+            coverage_check=coverage_check if (self.pathCfg.root / coverage_check).exists() else None,
         )
 
     def cmdSerCov(self) -> None:

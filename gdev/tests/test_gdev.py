@@ -1064,6 +1064,53 @@ class GatDevTest(unittest.TestCase):
             cwd=build.pathCfg.serDir,
         )
 
+    def test_app_cov_prefers_project_coverage_checker(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+
+            class CovBuild(DemoBuild):
+                pathCfg = GatDev.PathCfg(root=root, appDir="client", appCoverageInfo="client/coverage/lcov.info")
+
+            checker = root / "tools/coverage_check.dart"
+            checker.parent.mkdir(parents=True)
+            checker.write_text("void main() {}\n", encoding="utf-8")
+            build = CovBuild()
+
+            with patch.object(build, "run") as run_mock:
+                build.cmdAppCov()
+
+        self.assertEqual(
+            run_mock.call_args_list,
+            [
+                call(["flutter", "pub", "get"], cwd=build.pathCfg.appDir),
+                call(["flutter", "test", "--coverage", "--concurrency=1"], cwd=build.pathCfg.appDir),
+                call(["dart", "run", "tools/coverage_check.dart", "app"], cwd=build.pathCfg.root),
+            ],
+        )
+
+    def test_app_cov_uses_default_lcov_check_without_project_checker(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            root = Path(tmp_dir)
+
+            class CovBuild(DemoBuild):
+                pathCfg = GatDev.PathCfg(root=root, appDir="client", appCoverageInfo="client/coverage/lcov.info")
+
+            coverage_info = root / "client/coverage/lcov.info"
+            coverage_info.parent.mkdir(parents=True)
+            coverage_info.write_text("LF:10\nLH:9\n", encoding="utf-8")
+            build = CovBuild()
+
+            with patch.object(build, "run") as run_mock:
+                build.cmdAppCov()
+
+        self.assertEqual(
+            run_mock.call_args_list,
+            [
+                call(["flutter", "pub", "get"], cwd=build.pathCfg.appDir),
+                call(["flutter", "test", "--coverage", "--concurrency=1"], cwd=build.pathCfg.appDir),
+            ],
+        )
+
     def test_do_web_cov_runs_configured_npm_coverage_command(self):
         build = DispatchBuild()
 
