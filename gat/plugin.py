@@ -4133,6 +4133,8 @@ def certbotInstall(env: Any) -> Any:
     # 0 */12 * * * root test -x /usr/bin/certbot -a \! -d /run/systemd/system && perl -e 'sleep int(rand(43200))' && certbot -q renew
     env.makeFile(
         content=r"""#!/bin/bash
+# cron의 PATH는 /usr/bin:/bin뿐이라 certbot이 /usr/sbin/nginx를 못 찾아 갱신이 실패한다
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 test -x /usr/bin/certbot -a \! -d /run/systemd/system && perl -e 'sleep int(rand(43200))' && certbot -q renew
 """,
         path="/etc/cron.weekly/certbot",
