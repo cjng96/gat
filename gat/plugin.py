@@ -4567,6 +4567,8 @@ proxy_max_temp_file_size 0;
     )
 
     forwardedFor = "$proxy_add_x_forwarded_for" if appendForwardedFor else "$remote_addr"
+    # 방문자가 보낸 값을 안 믿을 때는 같은 뜻의 표준 헤더(Forwarded)도 비운다
+    forwardedHeader = "" if appendForwardedFor else 'proxy_set_header Forwarded "";'
     forwardedHostHeader = (
         "proxy_set_header X-Forwarded-Host $host:$server_port;"
         if forwardedHost
@@ -4583,6 +4585,7 @@ proxy_max_temp_file_size 0;
     proxy_set_header X-Real-IP $remote_addr;
     proxy_set_header X-Scheme $scheme;
     proxy_set_header X-Forwarded-For {forwardedFor};
+    {forwardedHeader}
     proxy_set_header X-Forwarded-Proto $scheme;
     {forwardedHostHeader}
     proxy_set_header X-Accel-Redirect $uri;
